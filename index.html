@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Linux Simulator Web</title>
+    <style>
+        body { background: #121212; color: #00ff00; font-family: monospace; margin: 0; }
+        #desktop { display: flex; gap: 20px; padding: 20px; background: #1e1e1e; min-height: 120px; border-bottom: 2px solid #333; }
+        .item { text-align: center; width: 80px; color: white; font-size: 12px; }
+        .item img { width: 50px; display: block; margin: 0 auto 5px; }
+        #terminal { padding: 20px; height: calc(100vh - 180px); overflow-y: auto; }
+        #input-line { display: flex; gap: 10px; }
+        input { background: none; border: none; color: #00ff00; font-family: monospace; font-size: 16px; outline: none; width: 100%; }
+        .old-cmd { color: #888; }
+        .res { color: #fff; margin-bottom: 10px; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <div id="desktop"></div>
+    <div id="terminal">
+        <div id="history"></div>
+        <div id="input-line">
+            <span>admin@pyos:<span id="path">/home</span>$</span>
+            <input type="text" id="cmd" autofocus>
+        </div>
+    </div>
+
+    <script>
+        const cmdInput = document.getElementById('cmd');
+        const history = document.getElementById('history');
+        const desktop = document.getElementById('desktop');
+        const pathSpan = document.getElementById('path');
+
+        cmdInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const val = cmdInput.value;
+                fetch('/execute', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({command: val})
+                }).then(r => r.json()).then(data => {
+                    if (data.output === "CLEAR_TERMINAL") history.innerHTML = '';
+                    else {
+                        history.innerHTML += `<div class="old-cmd">admin@pyos:${data.pwd}$ ${val}</div>`;
+                        history.innerHTML += `<div class="res">${data.output}</div>`;
+                    }
+                    pathSpan.innerText = data.pwd;
+                    updateDesktop(data.files);
+                    cmdInput.value = '';
+                    document.getElementById('terminal').scrollTop = 100000;
+                });
+            }
+        });
+
+        function updateDesktop(files) {
+            desktop.innerHTML = '';
+            files.forEach(f => {
+                const img = f.is_dir ? '/static/folder.png' : '/static/file.png';
+                desktop.innerHTML += `<div class="item"><img src="${img}">${f.name}</div>`;
+            });
+        }
+        window.onload = () => cmdInput.dispatchEvent(new KeyboardEvent('keydown', {'key': 'Enter'}));
+    </script>
+</body>
+</html>
